@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block content %}
+  <div class="top-bar">
+    <h1>Dashboard ({{ selected_month }})</h1>
+    <form method="get" class="inline-form">
+      <input type="month" name="month" value="{{ selected_month }}" />
+      <button type="submit" class="btn-secondary">Filter</button>
+    </form>
+  </div>
+
+  {% if budget_status == "danger" %}
+    <div class="alert alert-error">Budget exceeded ({{ usage_pct }}% used).</div>
+  {% elif budget_status == "warning" %}
+    <div class="alert alert-warning">Heads up: {{ usage_pct }}% of your monthly budget is used.</div>
+  {% endif %}
+
+  <div class="grid-3">
+    <div class="card">
+      <div class="muted">Total Spent</div>
+      <div class="metric">₹{{ "%.2f"|format(total_spent) }}</div>
+    </div>
+    <div class="card">
+      <div class="muted">Monthly Budget</div>
+      <div class="metric">
+        {% if monthly_limit %}₹{{ "%.2f"|format(monthly_limit) }}{% else %}Not set{% endif %}
+      </div>
+    </div>
+    <div class="card">
+      <div class="muted">Set / Update Budget</div>
+      <form method="post" action="{{ url_for('set_budget') }}" class="inline-form">
+        <input type="hidden" name="month_year" value="{{ selected_month }}" />
+        <input type="number" step="0.01" name="monthly_limit" placeholder="e.g. 5000" required />
+        <button type="submit" class="btn">Save</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <h3>Category Breakdown</h3>
+      <canvas id="categoryChart" height="190"></canvas>
+    </div>
+    <div class="card">
+      <h3>Daily Spending Trend</h3>
+      <canvas id="trendChart" height="190"></canvas>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Transactions</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Title</th>
+          <th>Category</th>
+          <th>Notes</th>
+          <th>Amount</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for e in expenses %}
+          <tr>
+            <td>{{ e.expense_date }}</td>
+            <td>{{ e.title }}</td>
+            <td><span class="badge">{{ e.category }}</span></td>
+            <td class="muted">{{ e.notes or "-" }}</td>
+            <td>₹{{ "%.2f"|format(e.amount) }}</td>
+            <td>
+              <form method="post" action="{{ url_for('delete_expense', expense_id=e.id) }}">
+                <input type="hidden" name="month" value="{{ selected_month }}" />
+                <button type="submit" class="link-danger">Delete</button>
+              </form>
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="6" class="muted">No expenses for this month yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script>
+    const catLabels = {{ category_labels | tojson }};
+    const catValues = {{ category_values | tojson }};
+    const dayLabels = {{ day_labels | tojson }};
+    const dayValues = {{ day_values | tojson }};
+
+    if (catLabels.length) {
+      new Chart(document.getElementById("categoryChart"), {
+        type: "doughnut",
+        data: { labels: catLabels, datasets: [{ data: catValues }] },
+        options: { responsive: true, plugins: { legend: { position: "bottom" } } }
+      });
+    }
+
+    if (dayLabels.length) {
+      new Chart(document.getElementById("trendChart"), {
+        type: "bar",
+        data: { labels: dayLabels, datasets: [{ label: "Spent (₹)", data: dayValues }] },
+        options: { responsive: true, plugins: { legend: { display: false } } }
+      });
+    }
+  </script>
+{% endblock %}
